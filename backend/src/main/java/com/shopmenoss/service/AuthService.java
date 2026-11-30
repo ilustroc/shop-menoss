@@ -8,6 +8,10 @@ import com.shopmenoss.model.Usuario;
 import com.shopmenoss.repository.UsuarioRepository;
 import com.shopmenoss.security.JwtService;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -19,14 +23,17 @@ public class AuthService {
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final boolean allowPlaintextPasswords;
 
     public AuthService(
             UsuarioRepository usuarioRepository,
             PasswordEncoder passwordEncoder,
-            JwtService jwtService) {
+            JwtService jwtService,
+            @Value("${auth.allow-plaintext-passwords:false}") boolean allowPlaintextPasswords) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.allowPlaintextPasswords = allowPlaintextPasswords;
     }
 
     public AuthResponse registrar(RegistroRequest request) {
@@ -72,7 +79,7 @@ public class AuthService {
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.UNAUTHORIZED, "Credenciales incorrectas"));
 
-        if (!passwordEncoder.matches(request.getPassword(), usuario.getPassword())) {
+        if (!passwordMatches(request.getPassword(), usuario.getPassword())) {
             throw new ResponseStatusException(
                 HttpStatus.UNAUTHORIZED, "Credenciales incorrectas");
         }
@@ -88,5 +95,18 @@ public class AuthService {
             "Inicio de sesión exitoso",
             token
         );
+    }
+
+    private boolean passwordMatches(String rawPassword, String storedPassword) {
+        if (rawPassword == null || storedPassword == null) {
+            return false;
+        }
+        if (storedPassword.startsWith("$2")) {
+            return passwordEncoder.matches(rawPassword, storedPassword);
+        }
+        return allowPlaintextPasswords
+                && MessageDigest.isEqual(
+                        rawPassword.getBytes(StandardCharsets.UTF_8),
+                        storedPassword.getBytes(StandardCharsets.UTF_8));
     }
 }
