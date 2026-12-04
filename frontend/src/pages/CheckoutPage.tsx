@@ -141,7 +141,18 @@ function CheckoutPage() {
   );
   const [procesando, setProcesando] = useState(false);
   const enviando = useRef(false);
+  const claveIdempotencia = useRef<string | null>(null);
   const autenticado = Boolean(session());
+
+  const obtenerClaveIdempotencia = () => {
+    if (!claveIdempotencia.current) {
+      claveIdempotencia.current =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `ord-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+    }
+    return claveIdempotencia.current;
+  };
 
   useEffect(() => {
     if (
@@ -189,6 +200,7 @@ function CheckoutPage() {
   ) => {
     const { name, value } = event.target;
 
+    claveIdempotencia.current = null;
     setDatosForm((prev) => ({ ...prev, [name]: value }));
   };
 
@@ -225,18 +237,23 @@ function CheckoutPage() {
       setCarrito(carritoActualizado);
 
       if (!mismoResumen(carrito, carritoActualizado)) {
+        claveIdempotencia.current = null;
         setAviso(
           'El carrito o los precios cambiaron. Revisa el resumen actualizado y vuelve a confirmar.'
         );
         return;
       }
 
-      const pedidoCreado = await crearPedido({
-        direccion: datosForm.direccion.trim(),
-        referencia: datosForm.referencia?.trim() || undefined,
-        metodoPago: datosForm.metodoPago,
-      });
+      const pedidoCreado = await crearPedido(
+        {
+          direccion: datosForm.direccion.trim(),
+          referencia: datosForm.referencia?.trim() || undefined,
+          metodoPago: datosForm.metodoPago,
+        },
+        obtenerClaveIdempotencia()
+      );
 
+      claveIdempotencia.current = null;
       pedidoRegistrado = true;
 
       navigate(`/pedidos/${pedidoCreado.id}`, {

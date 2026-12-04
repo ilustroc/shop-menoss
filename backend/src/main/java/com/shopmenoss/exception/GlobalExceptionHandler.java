@@ -1,51 +1,78 @@
 package com.shopmenoss.exception;
 
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.persistence.EntityNotFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
-    @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<Map<String, String>> manejarEstado(ResponseStatusException ex) {
-        return ResponseEntity.status(ex.getStatusCode()).body(Map.of("error", ex.getReason() == null ? "Solicitud rechazada" : ex.getReason()));
+
+    private static final MediaType JSON_UTF8 =
+            new MediaType(MediaType.APPLICATION_JSON, StandardCharsets.UTF_8);
+
+    private ResponseEntity<Map<String, String>> responder(HttpStatusCode status, Map<String, String> cuerpo) {
+        return ResponseEntity.status(status)
+                .contentType(JSON_UTF8)
+                .body(cuerpo);
     }
 
-    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
-    public ResponseEntity<Map<String, String>> acceso(Exception ex) {
-        return ResponseEntity.status(403).body(Map.of("error", "Acceso denegado"));
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, String>> manejarEstado(ResponseStatusException ex) {
+        String mensaje = ex.getReason();
+        if (mensaje == null || mensaje.isBlank()) {
+            mensaje = "Solicitud rechazada";
+        }
+        return responder(ex.getStatusCode(), Map.of("error", mensaje));
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Map<String, String>> acceso(AccessDeniedException ex) {
+        return responder(HttpStatus.FORBIDDEN, Map.of("error", "Acceso denegado"));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, String>> manejarJsonInvalido(HttpMessageNotReadableException ex) {
-        return ResponseEntity.badRequest().body(Map.of("error", "Datos inválidos: revisa los campos enviados"));
+        return responder(HttpStatus.BAD_REQUEST, Map.of("error", "Datos inválidos: revisa los campos enviados"));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Map<String, String>> manejarTipoInvalido(MethodArgumentTypeMismatchException ex) {
+        return responder(HttpStatus.BAD_REQUEST, Map.of("error", "Parámetro inválido: " + ex.getName()));
     }
 
     @ExceptionHandler(EntityNotFoundException.class)
     public ResponseEntity<Map<String, String>> manejarNoEncontrado(EntityNotFoundException ex) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(Map.of("error", ex.getMessage()));
+        return responder(HttpStatus.NOT_FOUND, Map.of("error", ex.getMessage()));
     }
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String, String>> manejarStockInsuficiente(IllegalStateException ex) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(Map.of("error", ex.getMessage()));
+        return responder(HttpStatus.CONFLICT, Map.of("error", ex.getMessage()));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, String>> manejarConflictoIntegridad(DataIntegrityViolationException ex) {
+        return responder(HttpStatus.CONFLICT, Map.of("error", "Conflicto de integridad con un registro existente"));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> manejarArgumentoInvalido(IllegalArgumentException ex) {
-        return ResponseEntity.badRequest()
-                .body(Map.of("error", "Datos inválidos: revisa los campos enviados"));
+        return responder(HttpStatus.BAD_REQUEST, Map.of("error", "Datos inválidos: revisa los campos enviados"));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -56,12 +83,11 @@ public class GlobalExceptionHandler {
                 -> errores.put(error.getField(), error.getDefaultMessage())
         );
 
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errores);
+        return responder(HttpStatus.BAD_REQUEST, errores);
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, String>> manejarErrorGeneral(Exception ex) {
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(Map.of("error", "Error interno del servidor"));
+        return responder(HttpStatus.INTERNAL_SERVER_ERROR, Map.of("error", "Error interno del servidor"));
     }
 }

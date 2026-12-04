@@ -103,7 +103,9 @@ public class AdminPedidoService {
     }
 
     private void reponerStock(Pedido pedido) {
-        List<DetallePedido> detalles = detallePedidoRepository.findByPedidoId(pedido.getId());
+        List<DetallePedido> detalles = detallePedidoRepository.findByPedidoId(pedido.getId()).stream()
+                .sorted(java.util.Comparator.comparing(d -> d.getProducto().getId()))
+                .toList();
 
         for (DetallePedido detalle : detalles) {
             inventarioService.reponerStock(detalle.getProducto().getId(), detalle.getCantidad());

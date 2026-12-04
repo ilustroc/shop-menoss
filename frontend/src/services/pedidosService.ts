@@ -144,7 +144,10 @@ export function getCarritoActual(): CartItem[] {
   return leerCarrito();
 }
 
-export async function crearPedido(datos: DatosCompra): Promise<Pedido> {
+export async function crearPedido(
+  datos: DatosCompra,
+  idempotencyKey?: string
+): Promise<Pedido> {
   const carrito = leerCarrito();
   const direccion = datos.direccion.trim();
 
@@ -174,9 +177,13 @@ export async function crearPedido(datos: DatosCompra): Promise<Pedido> {
     })),
   };
 
+  const claveLimpia = idempotencyKey?.trim();
   const { data } = await api.post<PedidoResponse>(
     '/pedidos',
-    request
+    request,
+    claveLimpia
+      ? { headers: { 'Idempotency-Key': claveLimpia } }
+      : undefined
   );
 
   const pedido = mapearPedidoBackend(data);
