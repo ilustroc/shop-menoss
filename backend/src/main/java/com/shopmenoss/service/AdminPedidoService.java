@@ -67,7 +67,9 @@ public class AdminPedidoService {
 
     @Transactional
     public AdminPedidoDetalleResponse actualizarEstado(Long id, ActualizarEstadoPedidoRequest request) {
-        Pedido pedido = buscarPedido(id);
+        // Serializa cambios concurrentes y evita reponer stock dos veces al cancelar.
+        Pedido pedido = pedidoRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new EntityNotFoundException("Pedido no encontrado: " + id));
         EstadoPedido estadoActual = pedido.getEstado();
         EstadoPedido estadoNuevo = convertirEstado(request.getEstado());
 
@@ -101,7 +103,9 @@ public class AdminPedidoService {
     }
 
     private void reponerStock(Pedido pedido) {
-        List<DetallePedido> detalles = detallePedidoRepository.findByPedidoId(pedido.getId());
+        List<DetallePedido> detalles = detallePedidoRepository.findByPedidoId(pedido.getId()).stream()
+                .sorted(java.util.Comparator.comparing(d -> d.getProducto().getId()))
+                .toList();
 
         for (DetallePedido detalle : detalles) {
             inventarioService.reponerStock(detalle.getProducto().getId(), detalle.getCantidad());
@@ -133,6 +137,7 @@ public class AdminPedidoService {
         response.setId(pedido.getId());
         response.setFechaCreacion(pedido.getFechaCreacion());
         response.setEstado(pedido.getEstado());
+        response.setEstadosPermitidos(ReglasEstadoPedido.estadosSiguientes(pedido.getEstado()));
         response.setMetodoPago(pedido.getMetodoPago());
         response.setDireccion(pedido.getDireccion());
         response.setCantidadProductos(cantidadProductos);
@@ -168,4 +173,5 @@ public class AdminPedidoService {
         response.setDetalles(detalles);
         return response;
     }
+    
 }
