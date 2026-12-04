@@ -2,6 +2,19 @@ import type { Producto } from "../types/producto";
 
 export const IMAGEN_POR_DEFECTO = "/images/products/placeholder.png";
 
+export function sanitizarUrlImagen(url: string | null | undefined): string {
+  const valor = url?.trim();
+  if (!valor) return IMAGEN_POR_DEFECTO;
+  if (
+    valor.startsWith("/") && !valor.startsWith("//") ||
+    valor.startsWith("https://") ||
+    valor.startsWith("http://")
+  ) {
+    return valor;
+  }
+  return IMAGEN_POR_DEFECTO;
+}
+
 // Respuesta de GET/POST/PUT /api/productos (ProductoResponse del backend).
 export interface ProductoAPI {
   id: number;
@@ -39,7 +52,7 @@ export function aProducto(p: ProductoAPI): ProductoAdmin {
     precio: p.precio,
     stock: p.stock,
     activo: p.activo,
-    imagen: p.imagenUrl || IMAGEN_POR_DEFECTO,
+    imagen: sanitizarUrlImagen(p.imagenUrl),
     categoria: p.categoriaNombre,
     categoriaId: p.categoriaId,
   };

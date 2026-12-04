@@ -19,6 +19,7 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
 
     List<Pedido> findByUsuarioCorreo(String correo);
 
+    Optional<Pedido> findByUsuarioIdAndClaveIdempotencia(Long usuarioId, String claveIdempotencia);
 
     List<Pedido> findByEstadoOrderByFechaCreacionDesc(EstadoPedido estado);
 }

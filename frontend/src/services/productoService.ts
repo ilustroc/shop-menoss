@@ -3,6 +3,7 @@ import type { Producto } from '../types/producto';
 import {
   aCuerpoApi,
   aProducto,
+  sanitizarUrlImagen,
   type ProductoAdmin,
   type ProductoAPI,
   type ProductoInput,
@@ -10,8 +11,6 @@ import {
 
 export type { ProductoAdmin, ProductoInput } from './productoMapper';
 export { aInput } from './productoMapper';
-
-const IMAGEN_POR_DEFECTO = '/images/products/placeholder.png';
 
 function mapearProductoCatalogo(
   producto: ProductoAPI
@@ -22,7 +21,7 @@ function mapearProductoCatalogo(
     descripcion: producto.descripcion ?? '',
     precio: producto.precio,
     stock: producto.stock,
-    imagen: producto.imagenUrl || IMAGEN_POR_DEFECTO,
+    imagen: sanitizarUrlImagen(producto.imagenUrl),
     categoria: producto.categoriaNombre,
   };
 }

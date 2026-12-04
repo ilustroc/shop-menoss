@@ -33,7 +33,19 @@ public class ProductoController {
             @RequestParam(required = false) Long categoriaId,
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "false") boolean incluirInactivos) {
+        if (incluirInactivos && !esAdministradorActual()) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Solo un administrador puede consultar productos inactivos");
+        }
         return productoService.buscar(categoriaId, q, incluirInactivos);
+    }
+
+    private boolean esAdministradorActual() {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        return auth != null
+                && auth.isAuthenticated()
+                && auth.getAuthorities().stream()
+                        .anyMatch(a -> "ROLE_ADMINISTRADOR".equals(a.getAuthority()));
     }
 
     @GetMapping("/{id}")

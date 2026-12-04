@@ -56,7 +56,7 @@ La colección está organizada en 9 carpetas alineadas con los controladores rea
    - Prueba de seguridad sin token (`401 Unauthorized`).
 6. **6. Carrito y compras (solo endpoints reales)** (`ProductoController` + `PedidoController`):
    - `GET /api/productos/{{productoId}}` (verificación previa de stock y precio unitario real).
-   - `POST /api/pedidos` (creación de pedido con pago simulado, envío fijo de `S/ 10.00`, precios con IGV incluido y captura automática de `pedidoId`).
+   - `POST /api/pedidos` (creación de pedido con pago simulado, encabezado `Idempotency-Key`, envío fijo de `S/ 10.00`, precios con IGV incluido y captura automática de `pedidoId`; reutilizar la misma `Idempotency-Key` responde `200 OK` sin duplicar pedido ni descuento de stock).
    - Validaciones de stock insuficiente (`409 Conflict`) y datos inválidos (`400 Bad Request`).
 7. **7. Pedidos del cliente** (`PedidoController`):
    - `GET /api/pedidos` y `GET /api/pedidos/{{pedidoId}}` (solo devuelve pedidos del usuario autenticado en el JWT).
